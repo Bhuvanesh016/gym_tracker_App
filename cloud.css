@@ -1,0 +1,14 @@
+#cloud{display:flex;align-items:center;gap:8px;color:#5e469d;background:#ede8ff;border-radius:24px;padding:9px 13px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+#cloud:before{content:'';width:8px;height:8px;border-radius:100%;background:#8263cb}
+#cloud[data-state=ok]:before{background:#329655}
+#cloud[data-state=warn]:before{background:#cf641a}
+#cloud{grid-column:1/-1;justify-self:start}
+.profile{border-radius:18px;background:#282339;color:white;padding:18px;overflow-wrap:anywhere;margin:8px 0 18px}
+.profile p{color:#e2dcff;margin:6px 0;font-size:15px}
+.profile small{color:#cdff58;font-size:12px;letter-spacing:1px;font-weight:bold}
+#accountError{color:#aa263c;font-weight:600}
+button:disabled{opacity:.6;cursor:wait}
+#cloudForm button{margin-top:12px}
+#cloudForm input{background:#fff}
+#cloudForm{margin-top:8px}
+@media(min-width:950px){main:has(#cloud) .hero{grid-row:5/10}}

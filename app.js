@@ -18,10 +18,11 @@ const presets=[
  ['Push Day','Gym',[0,1,2,3,4]],['Full Body','Home',[13,12,14,15,18]],['Pull Day','Gym',[8,5,6,7]],['Core Circuit','Home',[16,17,18,25]],['Leg Day','Gym',[9,10,27,11]],['Quick HIIT','Home',[23,19,16,13]]
 ].map(([name,place,ids])=>({name,place,ids}))
 const key='setflow.1'
-let db=JSON.parse(localStorage.getItem(key)||'null')||{exercises,routines:presets,history:[],active:null,rest:60,goal:4}
+const emptyState=()=>structuredClone({exercises,routines:presets,history:[],active:null,rest:60,goal:4})
+let db
 let page='Home',filter='All',draft,noticeTimer,uid=0
 function toast(s){clearTimeout(noticeTimer);$('aside').textContent=s;noticeTimer=setTimeout(()=>$('aside').textContent='',3200)}
-function save(){try{localStorage.setItem(key,JSON.stringify(db));return true}catch{toast('Storage full or unavailable. Export a backup.');return false}}
+function save(){return persist()}
 function art(kind=0){
  const id='g'+uid++
  const metal=`url(#${id})`,rim=`url(#${id}r)`
@@ -94,10 +95,43 @@ function tick(){
  const a=db.active
  if(!a||!$('#timer'))return
  $('#elapsed').textContent=clock(elapsed(a))
- const left=Math.ceil((a.until-Date.now())/1000)
- $('#timer').innerHTML=left>0?`<div class="rest">Rest &nbsp; ${clock(left)} ${btn('extend','+15s')}${btn('skip','Skip')}</div>`:''
+ const bar=$('#timer')
+ const left=db.rest?Math.max(0,Math.ceil((a.until-Date.now())/1000)):0
+ const state=!db.rest?'off':left?'running':a.until?'ready':'idle'
+ if(bar.dataset.state!==state){
+  bar.dataset.state=state
+  const label={off:'Rest timer off',idle:'Rest '+clock(db.rest),ready:'Next set',running:'Rest'}[state]
+  const controls=left?btn('extend','+15s')+btn('skip','Skip'):db.rest?btn('restart',a.until?'Restart':'Start'):''
+  bar.innerHTML='<div class="rest">'+btn('restOptions',icon('time')+'<span role="status">'+label+'</span><b id="countdown"></b>','restOptions','Rest timer settings')+controls+'</div>'+(left?'<progress aria-label="Rest remaining"></progress>':'')
+ }
+ if(left){
+  $('#countdown').textContent=clock(left)
+  const meter=bar.querySelector('progress')
+  meter.max=Math.max(db.rest,Number(a.restTotal)||0,left)
+  meter.value=left
+ }
 }
-setInterval(()=>{if($('#timer')&&!$('#timer button:active'))tick()},1000)
+setInterval(()=>{if(!document.hidden&&page==='Live')tick()},1000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
+function restControls(){
+ const seconds=db.rest||db.lastRest||60
+ return `<label class="autoRest">Auto-start after each set<input type="checkbox" id="automatic" role="switch" ${db.rest?'checked':''}></label>
+ <div class="durations">${[30,60,90,120].map(n=>btn('duration:'+n,n+'s')).join('')}</div>
+ <label>Rest in seconds<input id="rest" type="number" inputmode="numeric" min="1" max="3600" value="${seconds}"></label>`
+}
+function updateRest(){
+ const seconds=Number($('#rest').value)
+ const enabled=$('#automatic').checked
+ if(enabled&&!valid(seconds,1,3600)){alert('Choose 1 to 3600 seconds.');return false}
+ if(valid(seconds,1,3600))db.lastRest=seconds
+ db.rest=enabled?seconds:0
+ if(db.active&&!enabled)db.active.until=0
+ return true
+}
+function beginRest(a){
+ a.restTotal=db.rest
+ a.until=db.rest?Date.now()+db.rest*1000:0
+}
 function historyView(){return db.history.map((a,i)=>btn('log:'+i,`<div>${esc(a.name)}<small>${new Date(a.end).toLocaleDateString()} · ${clock(a.duration)} · ${done(a).length} sets</small></div>${icon('next')}`,'row')).join('')||'<p>Finish a workout to see it here.</p>'}
 function progress(){
  let records=new Map()
@@ -116,6 +150,8 @@ function go(p){
  const title=`<header><h1>${p}</h1>${btn('settings',icon('settings'),'round','Settings')}</header>`
  main.innerHTML=p==='Home'?home():p==='Live'?live():title+(p==='Workouts'?`${db.active?btn('Live','Resume workout','lime wide'):btn('quick','Start empty workout','lime wide')}${tabs()}${routines()}${btn('new','+ Create routine','outline')}${btn('library','Exercise library','wide')}`:p==='History'?historyView():progress())
  $('nav').innerHTML=p==='Live'?'':['Home','Workouts','History','Progress'].map(k=>btn(k,icon(k)+k,k===p?'on':'')).join('')
+ if(p==='Home')main.querySelector('header').insertAdjacentHTML('afterend','<button data-a="account" id="cloud"></button>')
+ paintStatus()
  tick()
 }
 function show(title,body){
@@ -145,12 +181,14 @@ function choose(id){
  if(mode==='add'){db.active.items.push(item(id));save();go('Live');window.scrollTo(0,document.body.scrollHeight)}
 }
 function settings(){
- show('Settings',`<label>Weekly workout goal<input id="goal" type="number" value="${db.goal}"></label><label>Rest timer in seconds (0 for off)<input id="rest" type="number" value="${db.rest}"></label>${btn('prefs','Save settings','lime wide')}<h3>Data on this device</h3><p>Back up before clearing browser data or switching devices. Import replaces all local workouts.</p>${btn('export','Export backup','outline')}<label>Import backup<input type="file" id="backup" accept=".json"></label>`)
+ show('Settings',`<label>Weekly workout goal<input id="goal" type="number" value="${db.goal}"></label>${restControls()}${btn('prefs','Save settings','lime wide')}<h3>Data on this device</h3><p>Back up before clearing browser data or switching devices. Import replaces all local workouts.</p>${btn('export','Export backup','outline')}<label>Import backup<input type="file" id="backup" accept=".json"></label>`)
+ modal.querySelector('header').insertAdjacentHTML('afterend',btn('account','Account & sync','outline'))
 }
 const valid=(n,min=0,max=99999)=>Number.isInteger(n)&&n>=min&&n<=max
 const good=s=>typeof s==='string'&&s.trim()&&s.length<=80
 const validSet=s=>Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=9999&&valid(s.n,1)
 function validate(d){
+ if(d.lastRest!==undefined&&!valid(d.lastRest,1,3600))return false
  const id=i=>valid(i,0,d.exercises.length-1)
  const arr=(xs,test)=>Array.isArray(xs)&&xs.every(test)
  const session=a=>good(a.name)&&valid(a.start,0,9e15)&&valid(a.until,0,9e15)&&arr(a.items,x=>id(x.id)&&arr(x.sets,s=>validSet(s)&&typeof s.done==='boolean'))
@@ -162,7 +200,7 @@ document.onchange=async ev=>{
  try{
  const data=JSON.parse(await ev.target.files[0].text())
  if(!validate(data))throw Error()
- pending=data;confirmAction('Replace all local data?','replace','Import backup')
+ pending=data;confirmAction(session?'Replace this account’s data, including cloud history?':'Replace all guest data?', 'replace','Import backup')
  }catch{alert('Invalid SetFlow backup. No changes made.')}
 }
 document.oninput=({target:t})=>{
@@ -178,18 +216,23 @@ document.oninput=({target:t})=>{
 }
 document.onclick=({target})=>{
  const b=target.closest('button')
- if(!b)return
+ if(!b?.dataset.a)return
  const [action,x,y]=b.dataset.a.split(':'),i=Number(x),j=Number(y),a=db.active,r=db.routines[i],h=db.history[i]
  const sets=a?.items[i]?.sets
  if(page==='Live'&&!modal.open&&$('input:invalid')&&action!=='discard')return $('input:invalid').reportValidity()
  switch(action){
+ case 'account':return account()
  case 'Home':case 'Workouts':case 'History':case 'Progress':case 'Live':return go(action)
  case 'close':return modal.close()
  case 'settings':return settings()
+ case 'restOptions':return show('Rest timer',restControls()+'<p>Changes apply to the next rest. Turning it off stops the current countdown.</p>'+btn('saveRest','Save timer','lime wide'))
+ case 'duration':$('#rest').value=i;$('#automatic').checked=true;return
+ case 'saveRest':if(!updateRest())return;modal.close();save();$('#timer').dataset.state='';return tick()
  case 'prefs':{
- const rest=Number($('#rest').value),goal=Number($('#goal').value)
- if(!valid(rest,0,3600)||!valid(goal,1,21))return alert('Choose 1–21 workouts and 0–3600 seconds.')
- Object.assign(db,{rest,goal});break}
+ const goal=Number($('#goal').value)
+ if(!valid(goal,1,21))return alert('Choose 1–21 workouts.')
+ if(!updateRest())return
+ db.goal=goal;break}
  case 'export':{
  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));l.download='SetFlow-'+Date.now()+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);return}
  case 'replace':{const old=db;db=pending;if(!save())db=old;return go('Home')}
@@ -215,10 +258,11 @@ document.onclick=({target})=>{
  if(!name||db.exercises.some(e=>e.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique exercise name.')
  db.exercises.push({name,time:!!$('#type').selectedIndex,home:!!$('#where').selectedIndex});save();query='';locationFilter='All';library(mode);choose(db.exercises.length-1);if(mode==='pick')builder();return}
  case 'set':sets.push({...sets.at(-1)??setFor(a.items[i].id,0),done:false});break
- case 'tick':sets[j].done=!sets[j].done;a.until=sets[j].done?Date.now()+db.rest*1000:0;break
+ case 'tick':sets[j].done=!sets[j].done;if(sets[j].done)beginRest(a);else a.until=0;break
  case 'drop':if(sets[j].done&&!confirm('Delete completed set?'))return;sets.splice(j,1);break
  case 'remove':if(!confirm('Remove exercise and all its sets?'))return;a.items.splice(i,1);break
- case 'extend':a.until+=15000;save();return tick()
+ case 'restart':beginRest(a);save();return tick()
+ case 'extend':a.until=Math.max(Date.now(),a.until)+15000;a.restTotal=(Number(a.restTotal)||db.rest)+15;save();return tick()
  case 'skip':a.until=0;save();return tick()
  case 'discard':return confirmAction('Discard this workout?','clear','Discard')
  case 'clear':db.active=null;save();return go('Home')
@@ -232,5 +276,4 @@ document.onclick=({target})=>{
  }
  save();go(page)
 }
-go('Home')
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))
