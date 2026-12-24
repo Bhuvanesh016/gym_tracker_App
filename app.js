@@ -14,6 +14,138 @@ const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(a,t,c='',label='')=>`<button data-a="${a}" class="${c}" ${label?'aria-label="'+label+'"':''}>${t}</button>`
 const exercises=['Bench press','Incline dumbbell press','Shoulder press','Lateral raise','Triceps pushdown','Lat pulldown','Seated row','Dumbbell curl','Deadlift','Barbell squat','Leg press','Calf raise','Push-up','Bodyweight squat','Reverse lunge','Glute bridge','Mountain climber','Bicycle crunch','Plank','Burpee','Pull-up','Dumbbell row','Goblet squat','Jumping jack','Wall sit','Side plank','Superman','Hip thrust','Hammer curl','Dips'].map((name,i)=>({name,time:[18,24,25].includes(i),home:i>=12&&i<=26||i===29}))
+// Entries are append-only. Saved routines and sets use indices into the user's own array.
+const catalogText=`Bench press|Chest Triceps|Barbell|flat bench
+Incline dumbbell press|Chest Shoulders|Dumbbells
+Shoulder press|Shoulders Triceps|Dumbbells|overhead press ohp
+Lateral raise|Shoulders|Dumbbells|side delts
+Triceps pushdown|Triceps|Cable|pressdown
+Lat pulldown|Back Biceps|Cable|lats
+Seated row|Back Biceps|Cable
+Dumbbell curl|Biceps|Dumbbells
+Deadlift|Glutes Hamstrings Back|Barbell|conventional
+Barbell squat|Quads Glutes|Barbell|back squat
+Leg press|Quads Glutes|Machine
+Calf raise|Calves|Machine|standing
+Push-up|Chest Triceps|Bodyweight|pushup
+Bodyweight squat|Quads Glutes|Bodyweight|air squat
+Reverse lunge|Quads Glutes|Bodyweight|backward
+Glute bridge|Glutes Hamstrings|Bodyweight
+Mountain climber|Core Cardio|Bodyweight
+Bicycle crunch|Core|Bodyweight
+Plank|Core|Bodyweight
+Burpee|Cardio|Bodyweight
+Pull-up|Back Biceps|Bar|pullup
+Dumbbell row|Back Biceps|Dumbbells
+Goblet squat|Quads Glutes|Dumbbells
+Jumping jack|Cardio|Bodyweight
+Wall sit|Quads|Bodyweight
+Side plank|Core|Bodyweight
+Superman|Back Glutes|Bodyweight
+Hip thrust|Glutes|Barbell
+Hammer curl|Biceps|Dumbbells
+Dips|Triceps Chest|Bars
+Hip abduction machine|Abductors Glutes|Machine|seated hip abductor legs out
+Hip adduction machine|Adductors|Machine|seated hip adductor legs in
+Cable hip abduction|Abductors Glutes|Cable|standing
+Cable hip adduction|Adductors|Cable|standing
+Side-lying hip abduction|Abductors Glutes|Bodyweight|side leg raise
+Side-lying hip adduction|Adductors|Bodyweight|inner leg lift
+Banded hip abduction|Abductors Glutes|Band|seated
+Lateral band walk|Abductors Glutes|Band|side steps crab walk
+Clamshell|Abductors Glutes|Bodyweight|clam shell
+Standing band hip adduction|Adductors|Band
+Sumo squat|Quads Adductors Glutes|Dumbbells|wide stance
+Lateral lunge|Quads Adductors Glutes|Bodyweight|side lunge
+Leg extension|Quads|Machine|knee extension
+Hack squat|Quads Glutes|Machine
+Smith machine squat|Quads Glutes|Machine
+Front squat|Quads Glutes|Barbell
+Bulgarian split squat|Quads Glutes|Bench|rear foot elevated
+Split squat|Quads Glutes|Bodyweight|static lunge
+Forward lunge|Quads Glutes|Bodyweight
+Walking lunge|Quads Glutes|Dumbbells
+Step-up|Quads Glutes|Step|step up box
+Single-leg press|Quads Glutes|Machine|unilateral
+Seated leg curl|Hamstrings|Machine|hamstring curl
+Lying leg curl|Hamstrings|Machine|prone hamstring curl
+Standing leg curl|Hamstrings|Machine|single leg curl
+Romanian deadlift|Hamstrings Glutes|Barbell|rdl
+Dumbbell Romanian deadlift|Hamstrings Glutes|Dumbbells|rdl
+Single-leg Romanian deadlift|Hamstrings Glutes|Dumbbells|rdl
+Good morning|Hamstrings Glutes Back|Barbell
+Sliding leg curl|Hamstrings Glutes|Sliders|towel hamstring curl
+Banded leg curl|Hamstrings|Band|hamstring curl
+Sumo deadlift|Glutes Adductors Hamstrings|Barbell
+Cable glute kickback|Glutes|Cable|hip extension
+Cable pull-through|Glutes Hamstrings|Cable
+Single-leg glute bridge|Glutes Hamstrings|Bodyweight
+Donkey kick|Glutes|Bodyweight|quadruped hip extension
+Fire hydrant|Abductors Glutes|Bodyweight|quadruped hip abduction
+Seated calf raise|Calves|Machine|soleus
+Leg press calf raise|Calves|Machine
+Single-leg calf raise|Calves|Bodyweight
+Standing bodyweight calf raise|Calves|Bodyweight|heel raise
+Tibialis raise|Shins|Bodyweight|toe raise
+Dumbbell bench press|Chest Triceps|Dumbbells
+Incline barbell bench press|Chest Triceps|Barbell
+Chest press machine|Chest Triceps|Machine
+Cable fly|Chest|Cable|crossover
+Pec deck|Chest|Machine|chest fly
+Incline push-up|Chest Triceps|Bench
+Barbell row|Back Biceps|Barbell|bent over
+Chin-up|Back Biceps|Bar|chinup
+Face pull|Shoulders Back|Cable|rear delts
+Reverse pec deck|Shoulders Back|Machine|rear delt fly
+Band row|Back Biceps|Band
+Back extension|Back Glutes|Bench|hyperextension
+Barbell overhead press|Shoulders Triceps|Barbell|ohp military
+Front raise|Shoulders|Dumbbells
+Barbell curl|Biceps|Barbell
+Preacher curl|Biceps|Machine
+Cable curl|Biceps|Cable
+Overhead triceps extension|Triceps|Dumbbells
+Skull crusher|Triceps|Barbell|lying triceps extension
+Bench dip|Triceps|Bench
+Dead bug|Core|Bodyweight
+Bird dog|Core Back|Bodyweight
+Reverse crunch|Core|Bodyweight
+Hanging knee raise|Core|Bar
+Cable crunch|Core|Cable
+Russian twist|Core|Bodyweight
+Hollow hold|Core|Bodyweight
+High knees|Cardio|Bodyweight`
+const cleanName=s=>s.toLowerCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
+const legGroups=['Quads','Hamstrings','Glutes','Abductors','Adductors','Calves','Shins']
+const searchTerms={Quads:'quadriceps front thigh',Hamstrings:'back thigh hams',Abductors:'outer thigh outer hip abduction',Adductors:'inner thigh adduction',Calves:'calf',Shoulders:'delts',Core:'abs abdominals'}
+const catalog=new Map(catalogText.split('\n').map((line,index)=>{
+ const [name,groups,gear,aliases='']=line.split('|')
+ const muscles=groups.split(' ')
+ const legs=muscles.some(m=>legGroups.includes(m))
+ const keywords=cleanName([name,groups,gear,aliases,legs?'legs lower body':'',...muscles.map(m=>searchTerms[m]||'')].join(' '))
+ const home=index<30?exercises[index].home:!['Barbell','Machine','Cable'].includes(gear)
+ return [cleanName(name),{name,muscles,gear,legs,keywords,home,time:['Hollow hold','High knees'].includes(name)}]
+}))
+const upgraded=new WeakSet()
+function expandLibrary(data){
+ if(upgraded.has(data))return
+ const present=new Set(data.exercises.map(e=>cleanName(e.name)))
+ for(const [key,{name,time,home}] of catalog){
+  if(!present.has(key))data.exercises.push({name,time,home})
+ }
+ upgraded.add(data)
+}
+function exerciseInfo(e){
+ const entry=catalog.get(cleanName(e.name))
+ if(entry)return entry
+ const muscles=e.muscle?[e.muscle]:[]
+ return {muscles,legs:legGroups.includes(e.muscle),gear:'Custom',keywords:cleanName(e.name+' '+muscles.join(' ')+' custom')}
+}
+const muscleOptions=[...new Set([...legGroups,...[...catalog.values()].flatMap(e=>e.muscles)])]
+const equipmentOptions=[...new Set([...catalog.values()].map(e=>e.gear))].sort()
+function selectOptions(options,selected){
+ return options.map(v=>'<option'+(v===selected?' selected':'')+'>'+v+'</option>').join('')
+}
 const presets=[
  ['Push Day','Gym',[0,1,2,3,4]],['Full Body','Home',[13,12,14,15,18]],['Pull Day','Gym',[8,5,6,7]],['Core Circuit','Home',[16,17,18,25]],['Leg Day','Gym',[9,10,27,11]],['Quick HIIT','Home',[23,19,16,13]]
 ].map(([name,place,ids])=>({name,place,ids}))
@@ -144,6 +276,7 @@ function progress(){
  [...records].map(([id,s])=>`<div class="row">${esc(db.exercises[id].name)}<b>${db.exercises[id].time?s.n+' sec':(s.kg?s.kg+' kg × ':'')+s.n+' reps'}</b></div>`).join('')
 }
 function go(p){
+ expandLibrary(db)
  modal.close()
  if(page!==p)window.scrollTo(0,0)
  page=p
@@ -165,18 +298,44 @@ function builder(){
  ${draft.ids.map((id,i)=>`<div class="line">${esc(db.exercises[id].name)}${btn('omit:'+i,icon('close'),'','Remove')}</div>`).join('')}
  ${btn('pick','+ Add exercises ('+draft.ids.length+')','outline')}${btn('store','Save routine','lime wide')}`)
 }
-let mode,query='',locationFilter='All'
+let mode,query='',locationFilter='All',muscleFilter='All muscles',gearFilter='All equipment'
+function resetFilters(){
+ query='';locationFilter='All';muscleFilter='All muscles';gearFilter='All equipment'
+}
 function library(m){
  mode=m
- show(m==='library'?'Exercise library':'Add exercises',`<input id="search" placeholder="Search exercises" aria-label="Search exercises" value="${esc(query)}">
+ show(m==='library'?'Exercise library':'Add exercises',`<input id="search" type="search" placeholder="Try inner thigh, RDL, leg curl…" aria-label="Search exercises" value="${esc(query)}">
  <div class="tabs">${['All','Gym','Home'].map(v=>btn('loc:'+v,v,v===locationFilter?'selected':'')).join('')}</div>
- ${btn('create','+ Custom exercise','link')}<div id="list"></div>${mode==='pick'?btn('builder','Done','lime wide sticky'):''}`)
+ <div class="libraryFilters"><select id="muscles" aria-label="Muscle group">${selectOptions(['All muscles','Legs & hips',...muscleOptions],muscleFilter)}</select>
+ <select id="gear" aria-label="Equipment">${selectOptions(['All equipment',...equipmentOptions,'Custom'],gearFilter)}</select></div>
+ <div class="line"><span id="resultCount" role="status"></span>${btn('clearFilters','Reset','link')}${btn('create','+ Custom','link')}</div>
+ <div id="list"></div>${mode==='pick'?btn('builder','Done','lime wide sticky'):''}`)
  list()
 }
+function matchesExercise(e,info){
+ const locationOK=locationFilter==='All'||(locationFilter==='Home'?e.home:!e.home||['Bench','Dumbbells','Bar','Bars'].includes(info.gear))
+ const muscleOK=muscleFilter==='All muscles'||(muscleFilter==='Legs & hips'?info.legs:info.muscles.includes(muscleFilter))
+ return locationOK&&muscleOK&&(gearFilter==='All equipment'||info.gear===gearFilter)&&cleanName(query).split(' ').every(word=>info.keywords.includes(word))
+}
 function list(){
- $('#list').innerHTML=db.exercises.map((e,i)=>e.name.toLowerCase().includes(query.toLowerCase())&&(locationFilter==='All'||e.home===(locationFilter==='Home'))?btn('choose:'+i,`<div>${esc(e.name)}<small>${e.home?'Home':'Gym'} · ${e.time?'Seconds':'Reps'}</small></div>${mode==='library'?'':icon(mode==='pick'&&draft.ids.includes(i)?'check':'plus')}`,'row'):'').join('')||'<p>No matches</p>'
+ let count=0
+ $('#list').innerHTML=db.exercises.map((e,i)=>{
+  const info=exerciseInfo(e)
+  if(!matchesExercise(e,info))return ''
+  count++
+  const sub=[info.muscles.slice(0,2).join(' / '),info.gear==='Custom'?(e.home?'Home':'Gym'):info.gear,e.time?'Sec':'Reps'].filter(Boolean).join(' · ')
+  const symbol=mode==='library'?'next':mode==='pick'&&draft.ids.includes(i)?'check':'plus'
+  return btn('choose:'+i,`<div>${esc(e.name)}<small>${esc(sub)}</small></div>${icon(symbol)}`,'row')
+ }).join('')||'<p>No matches. Try resetting your filters.</p>'
+ $('#resultCount').textContent=count+(count===1?' exercise':' exercises')
 }
 function choose(id){
+ if(mode==='library'){
+  const e=db.exercises[id],info=exerciseInfo(e),last=previous(id)
+  const cue=info.muscles[0]==='Abductors'?'Abduction moves the leg away from the middle of the body.':info.muscles[0]==='Adductors'?'Adduction moves the leg toward the middle of the body.':''
+  const record=last?.map(s=>e.time?s.n+' sec':s.kg+' kg × '+s.n).join(' · ')
+  return show(e.name,`<h3>${esc(info.muscles.join(' · ')||'Custom exercise')}</h3><p>${esc(info.gear)} · ${e.time?'Seconds':'Reps and optional weight'}</p>${cue?'<p>'+cue+'</p>':''}<h3>Last session</h3><p>${esc(record||'No sets logged yet.')}</p>${btn('fromLibrary:'+id,db.active?'Add to current workout':'Start with this exercise','lime wide')}${btn('backLibrary','Back to results','wide')}`)
+ }
  if(mode==='pick'){draft.ids=draft.ids.includes(id)?draft.ids.filter(x=>x!==id):[...draft.ids,id];list()}
  if(mode==='add'){db.active.items.push(item(id));save();go('Live');window.scrollTo(0,document.body.scrollHeight)}
 }
@@ -188,6 +347,7 @@ const valid=(n,min=0,max=99999)=>Number.isInteger(n)&&n>=min&&n<=max
 const good=s=>typeof s==='string'&&s.trim()&&s.length<=80
 const validSet=s=>Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=9999&&valid(s.n,1)
 function validate(d){
+ if(!Array.isArray(d.exercises)||d.exercises.some(e=>e.muscle!==undefined&&!muscleOptions.includes(e.muscle)))return false
  if(d.lastRest!==undefined&&!valid(d.lastRest,1,3600))return false
  const id=i=>valid(i,0,d.exercises.length-1)
  const arr=(xs,test)=>Array.isArray(xs)&&xs.every(test)
@@ -196,6 +356,8 @@ function validate(d){
 }
 let pending
 document.onchange=async ev=>{
+ if(ev.target.id==='muscles'){muscleFilter=ev.target.value;return list()}
+ if(ev.target.id==='gear'){gearFilter=ev.target.value;return list()}
  if(ev.target.id!=='backup')return
  try{
  const data=JSON.parse(await ev.target.files[0].text())
@@ -249,14 +411,17 @@ document.onclick=({target})=>{
  const {idx,...routine}=draft
  if(idx==null)db.routines.unshift(routine);else db.routines[idx]=routine
  filter='All';save();return go('Workouts')}
- case 'library':case 'pick':case 'add':query='';locationFilter='All';return library(action)
+ case 'library':case 'pick':case 'add':resetFilters();return library(action)
+ case 'clearFilters':resetFilters();return library(mode)
+ case 'backLibrary':return library('library')
+ case 'fromLibrary':if(!a)return start({name:db.exercises[i].name,ids:[i]});mode='add';return choose(i)
  case 'loc':locationFilter=x;return library(mode)
  case 'choose':return choose(i)
- case 'create':return show('Custom exercise',`<label>Name<input id="custom" maxlength="60" value="${esc(query.slice(0,60))}"></label><label>Track<select id="type"><option>Reps and optional kg</option><option>Seconds</option></select></label><label>Location<select id="where"><option>Gym</option><option ${locationFilter==='Home'?'selected':''}>Home</option></select></label>${btn('custom','Save exercise','lime wide')}`)
+ case 'create':return show('Custom exercise',`<label>Name<input id="custom" maxlength="60" value="${esc(query.slice(0,60))}"></label><label>Muscle group<select id="customMuscle">${selectOptions(['Unspecified',...muscleOptions],muscleFilter)}</select></label><label>Track<select id="type"><option>Reps and optional kg</option><option>Seconds</option></select></label><label>Location<select id="where"><option>Gym</option><option ${locationFilter==='Home'?'selected':''}>Home</option></select></label>${btn('custom','Save exercise','lime wide')}`)
  case 'custom':{
  const name=$('#custom').value.trim()
- if(!name||db.exercises.some(e=>e.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique exercise name.')
- db.exercises.push({name,time:!!$('#type').selectedIndex,home:!!$('#where').selectedIndex});save();query='';locationFilter='All';library(mode);choose(db.exercises.length-1);if(mode==='pick')builder();return}
+ if(!name||db.exercises.some(e=>cleanName(e.name)===cleanName(name)))return alert('Choose a unique exercise name.')
+ db.exercises.push({name,muscle:$('#customMuscle').selectedIndex?$('#customMuscle').value:undefined,time:!!$('#type').selectedIndex,home:!!$('#where').selectedIndex});save();resetFilters();library(mode);choose(db.exercises.length-1);if(mode==='pick')builder();return}
  case 'set':sets.push({...sets.at(-1)??setFor(a.items[i].id,0),done:false});break
  case 'tick':sets[j].done=!sets[j].done;if(sets[j].done)beginRest(a);else a.until=0;break
  case 'drop':if(sets[j].done&&!confirm('Delete completed set?'))return;sets.splice(j,1);break

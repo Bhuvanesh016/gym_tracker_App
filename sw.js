@@ -1,4 +1,4 @@
-const cacheName='setflow-v2-2'
+const cacheName='setflow-v2-3'
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['./','./index.html','./style.css','./cloud.css','./config.js','./cloud.js','./app.js','./app.webmanifest','./icon-192.png','./icon-512.png']))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('setflow-')&&k!==cacheName).map(k=>caches.delete(k))))))
 self.addEventListener('fetch',event=>{
