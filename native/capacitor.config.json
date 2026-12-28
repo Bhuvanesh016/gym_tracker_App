@@ -1,0 +1,16 @@
+{
+  "appId": "com.setflow.workout",
+  "appName": "SetFlow",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "iosDatabaseLocation": "Library/CapacitorDatabase",
+      "iosExcludeFromBackup": true,
+      "iosIsEncryption": false,
+      "androidIsEncryption": false
+    }
+  }
+}
