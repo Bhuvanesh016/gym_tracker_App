@@ -1,9 +1,13 @@
-# SetFlow | v2.1 developer handoff
+# Preview 2 continuation — 2026-12-26
+
+See README.md, CHANGELOG.md, ROADMAP.md and **NATIVE.md** for current progress. The following handoff preserves the preview 1 history and operating constraints, but its content/illustration/browser-test status is superseded. Preview 2: 100 draft exercise guides, 100 schematic muscle maps, 3 start/finish illustrations, Chromium browser checks and native source scaffold with tested storage adapter. No live service change. Remaining: 97 motion diagrams, per-exercise accuracy review, physical-device verification, actual native builds and signing. Do not publish without owner approval.
+
+# SetFlow | v2.2 preview 1 developer handoff
 
 SetFlow is an installable workout log for gym and home sessions on iPhone and Android. The next release should help people recognize movements and find substitutes when equipment is unavailable.
 
 - [Repository](https://github.com/Bhuvanesh016/gym_tracker_App) · [Live app](https://bhuvanesh016.github.io/gym_tracker_App/) · [Deployments](https://github.com/Bhuvanesh016/gym_tracker_App/actions)
-- The last confirmed live version was v2.0. This package contains v2.1. Check the current branch and the deployed library before assuming they match.
+- Verified December 26, 2026: main commit `3d5a488299833fcc4a9b9906a3b057621b0b8746` (updated workout list) and deployed v2.1 library with 100 built-ins / 54 Legs & hips. This is an **unpublished v2.2 preview 1** built on that archive. The direct Git clone failed; this is an extracted source archive, not a Git checkout. Compare the remote before applying changes.
 - GitHub Pages serves the root of main. Keep index.html at the top level. Older packages had a site subfolder. This archive already has the correct layout.
 - The repository and deployed frontend are public. Keep personal data, workout exports, credentials, account identifiers and private conversations out of the repository.
 
@@ -35,9 +39,10 @@ Use Node 22 or later for the offline tests. There is no package installation or 
 |---|---|
 | index.html, style.css | App shell and mobile layout |
 | app.js | Catalog, filters, routines, session actions, timer, history, validation, import and export |
+| movement.js | Static movement group, difficulty estimate, trade-offs and pilot guides keyed by normalized name; never saved in snapshots |
 | cloud.js, cloud.css | Auth forms, profile storage, REST requests, token refresh, optimistic revision checks, conflict UI |
 | config.js | Public Supabase URL and publishable key only. Keep existing configured values during updates |
-| sw.js | Offline asset list and cache version. Current release uses setflow-v2-3 |
+| sw.js | Offline asset list and cache version. Preview uses setflow-v2-4-preview1 |
 | app.webmanifest, icon-192.png, icon-512.png | Installation metadata and icons |
 | _headers | Optional host-specific headers. Do not depend on GitHub Pages applying them |
 | setup.sql, SETUP.md | Optional Supabase setup, access controls, account management and verification |
@@ -52,7 +57,7 @@ Use Node 22 or later for the offline tests. There is no package installation or 
 5. Keep the public client free of secret keys, service role credentials and database passwords. Guest data is browser-local. Project admins can access cloud data. Never treat an unguessable URL or a hidden signup button as access control.
 6. Keep paths relative for /gym_tracker_App/. Change cacheName in sw.js for each frontend release. Retain offline support and avoid caching cloud requests. An unavailable optional illustration must not break installation.
 
-## Upload this release
+## Upload the previous baseline release (historical instructions; do not follow for this preview)
 
 1. Export workouts first. Review the existing root config.js. Keep that version if configured. The archive's config.js is a template.
 2. Extract the archive. On the [repository page](https://github.com/Bhuvanesh016/gym_tracker_App), select Add file → Upload files. Select the extracted files directly. Omit config.js if the repository already has one. Leave the existing README.md in place. Do not upload the ZIP, its parent directory, or personal backups.
@@ -61,7 +66,16 @@ Use Node 22 or later for the offline tests. There is no package installation or 
 5. Check Actions for a successful Pages deployment. Close all open app windows and reopen online. Verify Workouts → Exercise library → Legs & hips. Search hip adduction machine, hip abduction machine and RDL. Existing custom exercises may increase the counts. Avoid clearing storage to refresh.
 6. The app works in guest mode. For accounts, follow [SETUP.md](SETUP.md). The library upgrade needs no database migration. Do not rerun setup.sql just to update the app.
 
-## Next release | v2.2 brief
+## Preview 1 status and manual review
+
+- See CHANGELOG.md for exact changes; ROADMAP.md for completed and pending work; ASSET_LICENSES.md for pilot content references.
+- The original Node tests and new regression tests pass under Node 24.24.0. The service-worker asset list includes movement.js. A real browser check of updated source could not run because Chromium was not installed in the execution environment. No live database or phone test was performed. Do not push before review.
+- In a disposable browser profile, open Workouts → Exercise library. Test Favorites/Recent, search for the hip machines, verify their opposite movement directions and alternatives, select Home or equipment filters. Open Leg press and review its guide.
+- Start Leg Day, complete one leg-press set with a conspicuous sample load, open Find alternative during rest, choose a substitute, apply This workout only, and confirm completed sets and rest countdown remain. Pending sets have kg reset to zero and changed tracking units use default counts. Check the saved routine is unchanged. Repeat with Update saved routine too, checking the correct slot.
+- Minimize/reopen, finish a sample workout, inspect exercise-specific history, export/import a private backup. Test repeat with offline PWA and separate simulated/real test accounts. Use real devices before release, and test at the production subpath.
+- Never publish this preview without user approval; preserve existing config.js even if it differs. Keep live data and any real account configuration unchanged.
+
+## Original v2.2 brief (remaining work tracked in ROADMAP.md)
 
 ### Illustrations and instructions
 

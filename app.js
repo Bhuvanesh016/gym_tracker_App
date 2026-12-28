@@ -206,7 +206,12 @@ function setFor(id,index){
 }
 function item(id){return {id,sets:[0,1,2].map(i=>setFor(id,i))}}
 function start(r){
- if(!db.active){db.active={name:r.name,start:Date.now(),items:r.ids.map(item),until:0};save()}
+ if(!db.active){
+  const linked=db.routines.includes(r),items=r.ids.map((id,pos)=>linked?{...item(id),routineSlot:pos}:item(id))
+  db.active={name:r.name,start:Date.now(),items,until:0}
+  if(linked)db.active.routineLink={name:r.name,place:r.place,ids:[...r.ids]}
+  save()
+ }
  go('Live')
 }
 function live(){
@@ -220,11 +225,11 @@ function live(){
  const p=prev?.[j],k=i+':'+j
  const field=f=>`<input aria-label="Set ${j+1} ${f==='kg'?'kg':e.time?'seconds':'reps'}" type="number" step="any" min="0" inputmode="${f==='kg'?'decimal':'numeric'}" data-field="${k}:${f}" value="${s[f]}" ${s.done?'disabled':''}>`
  return `<div class="grid ${s.done?'completed':''}">${btn('drop:'+k,(j+1)+' ×','','Delete set '+(j+1))}<small>${p?(e.time?p.n+'s':p.kg+'×'+p.n):'–'}</small>${e.time?'<span></span>':field('kg')}${field('n')}${btn('tick:'+k,icon('check'),'box',s.done?'Undo set':'Complete set')}</div>`
- }).join('')}${btn('set:'+i,'+ Add set','link')}</section>`
+ }).join('')}<div class="exerciseActions">${btn('set:'+i,'+ Add set','link')}${sets.some(s=>!s.done)&&rankAlternatives(id).length?btn('showSwap:'+i,'Find alternative','swapLink'):''}</div></section>`
  }).join('')}${btn('add','+ Add exercise','outline')}${btn('discard','Discard workout','danger wide')}`
 }
 function tick(){
- const a=db.active
+ const a=db?.active
  if(!a||!$('#timer'))return
  $('#elapsed').textContent=clock(elapsed(a))
  const bar=$('#timer')
@@ -298,14 +303,15 @@ function builder(){
  ${draft.ids.map((id,i)=>`<div class="line">${esc(db.exercises[id].name)}${btn('omit:'+i,icon('close'),'','Remove')}</div>`).join('')}
  ${btn('pick','+ Add exercises ('+draft.ids.length+')','outline')}${btn('store','Save routine','lime wide')}`)
 }
-let mode,query='',locationFilter='All',muscleFilter='All muscles',gearFilter='All equipment'
+let mode,query='',locationFilter='All',muscleFilter='All muscles',gearFilter='All equipment',libraryScope='All'
 function resetFilters(){
- query='';locationFilter='All';muscleFilter='All muscles';gearFilter='All equipment'
+ query='';locationFilter='All';muscleFilter='All muscles';gearFilter='All equipment';libraryScope='All'
 }
 function library(m){
  mode=m
  show(m==='library'?'Exercise library':'Add exercises',`<input id="search" type="search" placeholder="Try inner thigh, RDL, leg curl…" aria-label="Search exercises" value="${esc(query)}">
  <div class="tabs">${['All','Gym','Home'].map(v=>btn('loc:'+v,v,v===locationFilter?'selected':'')).join('')}</div>
+ ${m==='library'?'<div class="tabs scopeTabs">'+['All','Favorites','Recent'].map(v=>btn('scope:'+v,v,v===libraryScope?'selected':'')).join('')+'</div>':''}
  <div class="libraryFilters"><select id="muscles" aria-label="Muscle group">${selectOptions(['All muscles','Legs & hips',...muscleOptions],muscleFilter)}</select>
  <select id="gear" aria-label="Equipment">${selectOptions(['All equipment',...equipmentOptions,'Custom'],gearFilter)}</select></div>
  <div class="line"><span id="resultCount" role="status"></span>${btn('clearFilters','Reset','link')}${btn('create','+ Custom','link')}</div>
@@ -319,29 +325,124 @@ function matchesExercise(e,info){
 }
 function list(){
  let count=0
- $('#list').innerHTML=db.exercises.map((e,i)=>{
-  const info=exerciseInfo(e)
+ const recent=recentIds()
+ const ids=mode==='library'&&libraryScope==='Recent'?recent:db.exercises.map((_,i)=>i)
+ $('#list').innerHTML=ids.map(i=>{
+  const e=db.exercises[i],info=exerciseInfo(e)
+  if(mode==='library'&&libraryScope==='Favorites'&&!isFavorite(i))return ''
   if(!matchesExercise(e,info))return ''
   count++
   const sub=[info.muscles.slice(0,2).join(' / '),info.gear==='Custom'?(e.home?'Home':'Gym'):info.gear,e.time?'Sec':'Reps'].filter(Boolean).join(' · ')
   const symbol=mode==='library'?'next':mode==='pick'&&draft.ids.includes(i)?'check':'plus'
-  return btn('choose:'+i,`<div>${esc(e.name)}<small>${esc(sub)}</small></div>${icon(symbol)}`,'row')
+  const guide=localExercise(e.name)===i?exerciseGuides.get(movementKey(e.name)):null
+  return btn('choose:'+i,`${guide&&mode==='library'?'<img class="muscleThumb" src="'+esc(guide.image)+'" alt="" width="58" height="48" loading="lazy" decoding="async">':''}<div>${esc(e.name)}<small>${esc(sub)}</small></div>${icon(symbol)}`,'row')
  }).join('')||'<p>No matches. Try resetting your filters.</p>'
  $('#resultCount').textContent=count+(count===1?' exercise':' exercises')
 }
-function choose(id){
- if(mode==='library'){
-  const e=db.exercises[id],info=exerciseInfo(e),last=previous(id)
-  const cue=info.muscles[0]==='Abductors'?'Abduction moves the leg away from the middle of the body.':info.muscles[0]==='Adductors'?'Adduction moves the leg toward the middle of the body.':''
-  const record=last?.map(s=>e.time?s.n+' sec':s.kg+' kg × '+s.n).join(' · ')
-  return show(e.name,`<h3>${esc(info.muscles.join(' · ')||'Custom exercise')}</h3><p>${esc(info.gear)} · ${e.time?'Seconds':'Reps and optional weight'}</p>${cue?'<p>'+cue+'</p>':''}<h3>Last session</h3><p>${esc(record||'No sets logged yet.')}</p>${btn('fromLibrary:'+id,db.active?'Add to current workout':'Start with this exercise','lime wide')}${btn('backLibrary','Back to results','wide')}`)
+// All references resolve against the current user's append-only exercise IDs.
+function localExercise(name){
+ const key=movementKey(name), matches=db.exercises.map((e,id)=>({e,id})).filter(({e})=>movementKey(e.name)===key)
+ return matches.length===1?matches[0].id:null
+}
+function rankAlternatives(id,place='All',gear='All equipment'){
+ const e=db.exercises[id],source=e&&movementMeta.get(movementKey(e.name))
+ if(!source||localExercise(e.name)!==id)return []
+ const info=exerciseInfo(e),preferred=preferredSwaps.get(movementKey(e.name))||[],difficulties=['Beginner','Intermediate','Advanced']
+ return [...movementMeta.values()].flatMap(candidate=>{
+  const target=localExercise(candidate.name),entry=db.exercises[target],pattern=source.patterns.find(p=>candidate.patterns.includes(p))
+  if(target===null||target===id||!entry||!pattern)return []
+  const targetInfo=exerciseInfo(entry)
+  if(place==='Home'&&!entry.home||gear!=='All equipment'&&targetInfo.gear!==gear)return []
+  const priority=preferred.indexOf(candidate.name)
+  // Rank close movement patterns and muscle overlap first, then similar difficulty.
+  const shared=targetInfo.muscles.filter(m=>info.muscles.includes(m)).length
+  const score=priority>=0?1000-priority:100-15*source.patterns.indexOf(pattern)-5*candidate.patterns.indexOf(pattern)+shared*3+(targetInfo.muscles[0]===info.muscles[0]?3:0)-2*Math.abs(difficulties.indexOf(source.difficulty)-difficulties.indexOf(candidate.difficulty))+(targetInfo.gear!==info.gear?1:0)
+  return [{id:target,name:entry.name,info:targetInfo,pattern,score,note:candidate.note,difficulty:candidate.difficulty}]
+ }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name))
+}
+function isFavorite(id){return (db.favorites||[]).includes(id)}
+function recentIds(){return [...new Set(db.history.flatMap(h=>h.items.filter(x=>x.sets.some(s=>s.done)).map(x=>x.id)))]}
+function exerciseSessions(id){
+ return db.history.map(h=>({date:h.end,sets:h.items.filter(x=>x.id===id).flatMap(x=>x.sets.filter(s=>s.done))})).filter(h=>h.sets.length)
+}
+function exerciseHistory(id){
+ const e=db.exercises[id],sessions=exerciseSessions(id).slice(0,6)
+ if(!sessions.length)return '<p>No sets logged yet.</p>'
+ const unit=e.time?'seconds':sessions.some(h=>h.sets.some(s=>s.kg>0))?'kg':'reps'
+ const points=sessions.slice().reverse().map(h=>({date:h.date,value:Math.max(...h.sets.map(s=>unit==='kg'?s.kg:s.n))}))
+ const max=Math.max(1,...points.map(p=>p.value)),format=s=>e.time?s.n+' sec':s.kg+' kg × '+s.n
+ return `<div class="exerciseChart"><small>Best ${unit==='kg'?'load':unit} per session · last ${points.length}</small><div class="chart">${points.map(p=>`<div><span>${p.value}</span><b aria-hidden="true" style="height:${Math.max(3,82*p.value/max)}px"></b>${dateText(p.date)}</div>`).join('')}</div></div>${sessions.map(h=>`<div class="historyLine"><b>${esc(dateText(h.date))} · ${h.sets.length} sets</b><p>${esc(h.sets.map(format).join(' · '))}</p></div>`).join('')}`
+}
+function exerciseDetail(id){
+ const e=db.exercises[id],info=exerciseInfo(e),metadata=movementMeta.get(movementKey(e.name)),guide=localExercise(e.name)===id?exerciseGuides.get(movementKey(e.name)):null
+ const alternatives=rankAlternatives(id)
+ const cue=info.muscles[0]==='Abductors'?'Abduction moves the leg outward.':info.muscles[0]==='Adductors'?'Adduction moves the leg inward.':''
+ const details=guide?`<section class="card movementGuide"><h3>Muscles involved</h3><img class="muscleMap" src="${esc(guide.image)}" width="420" height="344" alt="Front and back body maps highlighting the muscles listed below"><div class="muscleLegend"><span class="primaryKey">Primary</span><span class="secondaryKey">Supporting</span></div><dl><dt>Primary muscles</dt><dd>${esc(guide.primary)}</dd><dt>Supporting muscles</dt><dd>${esc(guide.secondary)}</dd></dl><h3>How to do it</h3>${guide.motion?'<img class="motionMap" src="'+esc(guide.motion)+'" width="640" height="310" alt="Simplified start and finish positions for '+esc(e.name)+'">':''}<dl><dt>Setup</dt><dd>${esc(guide.setup)}</dd><dt>Execution</dt><dd>${esc(guide.execution)}</dd><dt>Common mistakes</dt><dd>${esc(guide.errors)}</dd><dt>Safety</dt><dd>${esc(guide.safety)}</dd></dl><a href="${esc(guide.source)}" target="_blank" rel="noopener noreferrer">${guide.sourceDirect?'Movement reference':'Exercise reference directory'}</a><p class="guideNote">Muscle map shows approximate regions; illustrated movement, where provided, is schematic. General guidance; adjust for your ability and equipment.</p></section>`:''
+ return show(e.name,`<div class="detailMeta"><span>${esc(info.muscles.join(' · ')||'Custom exercise')}</span><small>${esc(info.gear)} · ${e.time?'Seconds':'Reps and optional weight'}${metadata?' · '+esc(metadata.difficulty):''}</small>${cue?'<p>'+cue+'</p>':''}</div>${btn('favorite:'+id,isFavorite(id)?'★ Favorited':'☆ Add to favorites','outline')}${details}${alternatives.length?btn('showAlternatives:'+id,'Find alternatives '+icon('arrow'),'outline'):''}<h3>Exercise history</h3>${exerciseHistory(id)}${btn('fromLibrary:'+id,db.active?'Add to current workout':'Start with this exercise','lime wide')}${btn('backLibrary','Back to results','wide')}`)
+}
+let swapContext
+function openAlternatives(id,slot=null){
+ swapContext={id,slot,place:'All',gear:'All equipment',start:db.active?.start,source:slot===null?null:db.active?.items[slot]}
+ return renderAlternatives()
+}
+function availableSwaps(id,slot,place,gear){
+ const candidates=rankAlternatives(id,place,gear)
+ return slot===null?candidates:candidates.filter(({id})=>!db.active?.items.some((x,i)=>i!==slot&&x.id===id))
+}
+function renderAlternatives(){
+ if(!swapContext)return
+ const {id,slot,place,gear}=swapContext,e=db.exercises[id]
+ if(!e)return
+ const candidates=availableSwaps(id,slot,place,gear).slice(0,5)
+ const back=slot===null?btn('backExercise:'+id,'Back to exercise','wide'):btn('close','Back to workout','wide')
+ return show('Alternatives',`<p class="altIntro">Instead of <b>${esc(e.name)}</b>. These are related movements, not equivalent loads. Difficulty is an estimate; choose an exercise you know how to perform.</p><div class="libraryFilters"><select id="altPlace" aria-label="Location">${selectOptions(['All','Home'],place)}</select><select id="altGear" aria-label="Available equipment">${selectOptions(['All equipment',...equipmentOptions],gear)}</select></div><div class="line"><span>Suggested matches</span></div>${candidates.map(c=>btn(slot===null?'altDetail:'+c.id:'swapCandidate:'+slot+':'+c.id,`<div><b>${esc(c.name)}</b><small>${esc(c.info.gear)} · ${esc(c.difficulty)} · ${esc(c.info.muscles.join(' / '))}</small><small>${esc(c.note)}</small></div>${icon('next')}`,'row altRow')).join('')||'<p>No suitable matches with these filters. Try different equipment or add a custom exercise.</p>'}${back}`)
+}
+function sameRoutine(a,b){return a.name===b.name&&a.place===b.place&&a.ids.length===b.ids.length&&a.ids.every((id,i)=>id===b.ids[i])}
+function linkedRoutine(a,slot,target){
+ const pos=a?.items[slot]?.routineSlot,link=a?.routineLink
+ if(!link||!valid(pos,0,link.ids.length-1))return null
+ const matches=db.routines.map((r,i)=>({r,i})).filter(({r})=>sameRoutine(r,link))
+ if(matches.length!==1||matches[0].r.ids.some((id,i)=>id===target&&i!==pos))return null
+ return {...matches[0],pos}
+}
+function validSwapContext(slot){return swapContext?.slot===slot&&swapContext.start===db.active?.start&&swapContext.source===db.active?.items[slot]}
+function confirmSwap(slot,target){
+ const a=db.active,source=a?.items[slot]
+ if(!source||!validSwapContext(slot)||!availableSwaps(source.id,slot,'All','All equipment').some(c=>c.id===target))return
+ const pending=source.sets.filter(s=>!s.done).length,logged=source.sets.length-pending
+ if(!pending)return toast('All sets are completed. Add a new exercise instead.')
+ const next=db.exercises[target],linked=linkedRoutine(a,slot,target)
+ return show('Replace remaining sets',`<div class="swapSummary"><span>${esc(db.exercises[source.id].name)}</span>${icon('arrow')}<b>${esc(next.name)}</b></div><p>${pending} unfinished ${pending===1?'set':'sets'} will move to the alternative. ${logged?logged+' completed '+(logged===1?'set stays':'sets stay')+' under the original exercise. ':''}Weights reset to 0 kg; adjust the new sets before logging. ${db.exercises[source.id].time!==next.time?'The tracking unit will change. ':''}The rest timer is unchanged.</p>${btn('applySwap:'+slot+':'+target,'This workout only','lime wide')}${linked?btn('applyRoutineSwap:'+slot+':'+target,'Update saved routine too','outline'):'<p>Saved routines stay unchanged.</p>'}${btn('backSwap','Back to alternatives','wide')}`)
+}
+function substitute(slot,target,updateRoutine=false){
+ const a=db.active,source=a?.items[slot]
+ if(!source||!validSwapContext(slot)||!availableSwaps(source.id,slot,'All','All equipment').some(c=>c.id===target))return false
+ const pending=source.sets.filter(s=>!s.done),completed=source.sets.filter(s=>s.done)
+ if(!pending.length)return false
+ const linked=updateRoutine?linkedRoutine(a,slot,target):null
+ if(updateRoutine&&!linked)return false
+ const e=db.exercises[target],sameUnit=db.exercises[source.id].time===e.time
+ const replacement={id:target,sets:pending.map(s=>({kg:0,n:sameUnit?s.n:e.time?30:10,done:false}))}
+ if(source.routineSlot!==undefined)replacement.routineSlot=source.routineSlot
+ const before=db.active,beforeRoutines=db.routines,items=[...a.items]
+ items.splice(slot,1,...(completed.length?[{id:source.id,sets:completed}]:[]),replacement)
+ db.active={...a,items}
+ if(linked){
+  const ids=[...linked.r.ids];ids[linked.pos]=target
+  db.routines=[...db.routines];db.routines[linked.i]={...linked.r,ids}
+  db.active.routineLink={...a.routineLink,ids:[...ids]}
  }
+ if(!save()){db.active=before;db.routines=beforeRoutines;return false}
+ swapContext=null;go('Live');return true
+}
+function choose(id){
+ if(mode==='library')return exerciseDetail(id)
  if(mode==='pick'){draft.ids=draft.ids.includes(id)?draft.ids.filter(x=>x!==id):[...draft.ids,id];list()}
  if(mode==='add'){db.active.items.push(item(id));save();go('Live');window.scrollTo(0,document.body.scrollHeight)}
 }
 function settings(){
- show('Settings',`<label>Weekly workout goal<input id="goal" type="number" value="${db.goal}"></label>${restControls()}${btn('prefs','Save settings','lime wide')}<h3>Data on this device</h3><p>Back up before clearing browser data or switching devices. Import replaces all local workouts.</p>${btn('export','Export backup','outline')}<label>Import backup<input type="file" id="backup" accept=".json"></label>`)
- modal.querySelector('header').insertAdjacentHTML('afterend',btn('account','Account & sync','outline'))
+ show('Settings',`<label>Weekly workout goal<input id="goal" type="number" value="${db.goal}"></label>${restControls()}${btn('prefs','Save settings','lime wide')}<h3>Data on this device</h3><p>Back up before ${window.SetFlowNative?'uninstalling, clearing app data':'clearing browser data'} or switching devices. Import replaces all local workouts.</p>${btn('export','Export backup','outline')}<label>Import backup<input type="file" id="backup" accept=".json"></label>`)
+ modal.querySelector('header').insertAdjacentHTML('afterend',btn('account',window.SetFlowNative?'Local storage':'Account & sync','outline'))
 }
 const valid=(n,min=0,max=99999)=>Number.isInteger(n)&&n>=min&&n<=max
 const good=s=>typeof s==='string'&&s.trim()&&s.length<=80
@@ -351,13 +452,22 @@ function validate(d){
  if(d.lastRest!==undefined&&!valid(d.lastRest,1,3600))return false
  const id=i=>valid(i,0,d.exercises.length-1)
  const arr=(xs,test)=>Array.isArray(xs)&&xs.every(test)
- const session=a=>good(a.name)&&valid(a.start,0,9e15)&&valid(a.until,0,9e15)&&arr(a.items,x=>id(x.id)&&arr(x.sets,s=>validSet(s)&&typeof s.done==='boolean'))
+ if(d.favorites!==undefined&&(!arr(d.favorites,id)||new Set(d.favorites).size!==d.favorites.length))return false
+ const routineShape=r=>r&&good(r.name)&&['Gym','Home'].includes(r.place)&&arr(r.ids,id)&&r.ids.length>0
+ const linkValid=a=>{
+  if(a.routineLink!==undefined&&!routineShape(a.routineLink))return false
+  const slots=a.items.filter(x=>x.routineSlot!==undefined).map(x=>x.routineSlot)
+  return (!slots.length||!!a.routineLink&&slots.every(slot=>valid(slot,0,a.routineLink.ids.length-1)))&&new Set(slots).size===slots.length
+ }
+ const session=a=>good(a.name)&&valid(a.start,0,9e15)&&valid(a.until,0,9e15)&&arr(a.items,x=>id(x.id)&&arr(x.sets,s=>validSet(s)&&typeof s.done==='boolean'))&&linkValid(a)
  return valid(d.goal,1,21)&&valid(d.rest,0,3600)&&arr(d.exercises,e=>good(e.name)&&typeof e.time==='boolean'&&typeof e.home==='boolean')&&arr(d.routines,r=>good(r.name)&&['Gym','Home'].includes(r.place)&&arr(r.ids,id)&&r.ids.length)&&d.routines.length&&arr(d.history,a=>session(a)&&valid(a.end,0,9e15)&&valid(a.duration,0,9e12)&&done(a).length&&a.items.every(x=>x.sets.every(s=>s.done)))&&(!d.active||session(d.active))
 }
 let pending
 document.onchange=async ev=>{
  if(ev.target.id==='muscles'){muscleFilter=ev.target.value;return list()}
  if(ev.target.id==='gear'){gearFilter=ev.target.value;return list()}
+ if(ev.target.id==='altPlace'){swapContext.place=ev.target.value;return renderAlternatives()}
+ if(ev.target.id==='altGear'){swapContext.gear=ev.target.value;return renderAlternatives()}
  if(ev.target.id!=='backup')return
  try{
  const data=JSON.parse(await ev.target.files[0].text())
@@ -396,6 +506,7 @@ document.onclick=({target})=>{
  if(!updateRest())return
  db.goal=goal;break}
  case 'export':{
+ if(window.SetFlowNative?.shareBackup)return window.SetFlowNative.shareBackup(JSON.stringify(db)).catch(()=>alert('Could not share backup. Try again.'))
  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));l.download='SetFlow-'+Date.now()+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);return}
  case 'replace':{const old=db;db=pending;if(!save())db=old;return go('Home')}
  case 'filter':filter=x;return go(page)
@@ -413,6 +524,18 @@ document.onclick=({target})=>{
  filter='All';save();return go('Workouts')}
  case 'library':case 'pick':case 'add':resetFilters();return library(action)
  case 'clearFilters':resetFilters();return library(mode)
+ case 'scope':libraryScope=x;return library(mode)
+ case 'favorite':{
+  db.favorites=isFavorite(i)?db.favorites.filter(id=>id!==i):[...(db.favorites||[]),i];save();return exerciseDetail(i)}
+ case 'showAlternatives':return openAlternatives(i)
+ case 'showSwap':if(!a?.items[i])return;return openAlternatives(a.items[i].id,i)
+ case 'altDetail':return exerciseDetail(i)
+ case 'swapCandidate':return confirmSwap(i,j)
+ case 'applySwap':case 'applyRoutineSwap':{
+  if(!substitute(i,j,action==='applyRoutineSwap'))return toast('Exercise changed or alternative unavailable. Please reopen the workout.')
+  return toast('Alternative added · completed sets kept')}
+ case 'backSwap':return renderAlternatives()
+ case 'backExercise':return exerciseDetail(i)
  case 'backLibrary':return library('library')
  case 'fromLibrary':if(!a)return start({name:db.exercises[i].name,ids:[i]});mode='add';return choose(i)
  case 'loc':locationFilter=x;return library(mode)
@@ -433,7 +556,7 @@ document.onclick=({target})=>{
  case 'clear':db.active=null;save();return go('Home')
  case 'finish':if(!done(a).length)return toast('Check off at least one set first.')
  return confirmAction('Save '+done(a).length+' completed sets?','save','Save workout')
- case 'save':a.items=a.items.map(x=>({...x,sets:x.sets.filter(s=>s.done)})).filter(x=>x.sets.length);db.history.unshift({...a,end:Date.now(),duration:elapsed(a)});db.active=null;save();go('History');return toast('Workout saved')
+ case 'save':delete a.routineLink;a.items=a.items.map(x=>({id:x.id,sets:x.sets.filter(s=>s.done)})).filter(x=>x.sets.length);db.history.unshift({...a,end:Date.now(),duration:elapsed(a)});db.active=null;save();go('History');return toast('Workout saved')
  case 'log':return show(h.name,`<p>${clock(h.duration)} · ${done(h).length} sets · ${weight(h)} kg lifted</p>`+h.items.map(({id,sets})=>`<h3>${esc(db.exercises[id].name)}</h3><p>${sets.map(s=>db.exercises[id].time?s.n+' sec':s.kg+' kg × '+s.n).join(' &nbsp; · &nbsp; ')}</p>`).join('')+btn('repeat:'+i,a?'Resume current workout':'Repeat workout','lime wide')+btn('delete:'+i,'Delete workout','danger wide'))
  case 'repeat':return start({name:h.name,ids:h.items.map(x=>x.id)})
  case 'delete':return confirmAction('Delete this workout?','erase:'+i,'Delete')
@@ -441,4 +564,4 @@ document.onclick=({target})=>{
  }
  save();go(page)
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))
+if(!window.SetFlowNativeReady&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))

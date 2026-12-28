@@ -1,0 +1,27 @@
+# Changelog
+
+## v2.2 preview 2 — 2026-12-26 (unpublished)
+
+- Original detailed draft notes for all 100 catalog exercises: primary/supporting muscles, setup, execution, common mistakes and general safety. General directory reference for 97; direct movement references for three. No full individual review yet.
+- 100 locally generated front/back target-region maps and three original start/finish movement schematics. Dark purple = primary, lavender = supporting. Schematic approximations, not clinical anatomy or exact equipment geometry.
+- Lazy image thumbnails, accessible detail views, optional asset precache (does not block core shell if an illustration is missing), cache version preview2.
+- Native iOS and Android source projects, Capacitor 9 + SQLite, native backup sharing, journal recovery, native package app icon, Xcode 27/Android CI workflow. Native cloud mode is disabled, existing web behavior retained.
+- Automated web and storage suites pass; Chromium at 390px and 320px passes library, movement guide and swap workflows, offline reopening including all 103 illustrations, and modal width. Dependency installation, asset bundling and both platform syncs pass. Native compilation, store signing, physical iOS/Android and real Supabase accounts remain unverified.
+
+
+## v2.2 preview 1 — 2026-12-26 (unpublished)
+
+Base: `main` source archive at `3d5a488299833fcc4a9b9906a3b057621b0b8746`, “updated workout list”. Source archive used because direct Git clone failed in the environment. Live v2.1 catalog was checked: 100 exercises and 54 Legs & hips.
+
+- `movement.js`: static original movement group, rough difficulty and trade-off metadata for all 100 built-ins. Curated ordering for leg press, hip abduction machine, hip adduction machine. Suggestions can be filtered by home availability and equipment, and never use catalog array positions as user's exercise IDs. Three referenced text guides; no artwork.
+- `app.js`: add Favorites/Recent filtering, exercise history and a chart of best kg, reps or seconds per session (last six sessions), alternatives in the library and active workout. Replacing exercises copies only incomplete sets, resets weight to zero, resets repetitions/seconds to defaults when tracking units change, preserves finished sets and the active rest timer. Optional changes to a linked saved routine require an exact, unique match of the source routine and its tracked slot. Session-only is default. Stale or ambiguous routine links and pre-preview workouts can only be updated in the session. No automatic conversion of a previous set's load.
+- `index.html`, `style.css`: use separate offline metadata script and additional mobile-friendly controls/cards while retaining the existing visual design.
+- `sw.js`: cache version `setflow-v2-4-preview1`; includes `movement.js` in the offline shell.
+- `test.mjs`: extends the offline suite with coverage for catalog metadata, custom IDs, duplicate/ambiguous matches, distinct inward/outward hip alternatives, filters, swaps, unit changes, timer, reopen, history and per-account favorites/substitutions. Node v24.24.0 passed original baseline and expanded tests.
+- `README.md`, `HANDOFF.md`, `ROADMAP.md`, `ASSET_LICENSES.md`: release notes, build and testing status, references and remaining work.
+
+Unchanged: `config.js` (baseline placeholders), `cloud.js`, `cloud.css`, `setup.sql`, `SETUP.md`, existing manifest, icons and hosting configuration. No API or SQL migration. The updated UI was not run in a real browser: Chromium is missing in the execution environment. Physical iPhone/Android, service-worker update activation, real-account sync and artwork remain unverified. Do not treat this as a release candidate yet.
+
+## v2.1 — live baseline
+
+100 built-in exercises, including 54 Legs & hips; filters/search; visual rest countdown; optional cloud sync; offline PWA.

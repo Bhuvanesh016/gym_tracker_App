@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 const readSource=name=>readFileSync(new URL(name,import.meta.url),'utf8')
-const script=['config.js','app.js','cloud.js'].map(readSource).join('\n;\n')
+const script=['config.js','movement.js','guides.js','app.js','cloud.js'].map(readSource).join('\n;\n')
 const el={close(){this.open=false},showModal(){this.open=true},querySelector(){return el},insertAdjacentHTML(){},dataset:{}}
 const values=new Map()
 const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
@@ -46,9 +46,11 @@ await verify(`
  assert.equal(db.goal,4)
  navigator.onLine=false
  start(db.routines[0]);db.active.items[0].sets[0].done=true;persist()
+ const dbBench=db.exercises.findIndex(e=>e.name==='Dumbbell bench press')
+ openAlternatives(0,0);assert(substitute(0,dbBench));db.favorites=[0];persist();assert(validate(db))
  assert(dirty);assert.equal(people.size,0)
  openProfile(person('a'));await settle()
- assert.equal(done(db.active).length,1)
+ assert.equal(done(db.active).length,1);assert(isFavorite(0));assert.equal(db.active.items[1].id,dbBench)
  navigator.onLine=true;await sync()
  assert.equal(people.get('a').revision,1)
  assert.equal(dirty,false)
@@ -58,12 +60,12 @@ await verify(`
  assert(conflict);assert.equal(db.goal,8)
  adopt(conflict);assert.equal(db.goal,5)
  signOut();assert.equal(db.goal,6);assert(!read(stateKey('a')))
- openProfile(person('b'));await settle();assert.equal(db.active,null)
+ openProfile(person('b'));await settle();assert.equal(db.active,null);assert(!isFavorite(0))
  db.goal=9;persist();await sync()
  assert.equal(people.get('b').payload.goal,9)
  assert.equal(people.get('a').payload.goal,5)
  signOut();openProfile(person('a'));await settle()
- assert.equal(db.goal,5);assert(db.active)
+ assert.equal(db.goal,5);assert(db.active);assert(isFavorite(0));assert.equal(db.active.items[1].id,dbBench)
  session.expires=1;await sync();assert.equal(session.refresh,'next')
  account();assert(modal.innerHTML.includes('a@example.test'))
  assert(!validate({...db,goal:0}))
@@ -130,3 +132,102 @@ await verify(`
  console.log('PASS library search, filters, migration, custom indices, history, routines and live logging')
 `)
 
+await verify(`
+ db=emptyState();db.exercises.push({name:'Custom step',time:true,home:true});expandLibrary(db)
+ const id=name=>db.exercises.findIndex(e=>cleanName(e.name)===cleanName(name))
+ const names=id=>rankAlternatives(id).map(e=>e.name)
+ assert.equal(catalog.size,100)
+ const missing=[...catalog.values()].filter(e=>!movementMeta.has(movementKey(e.name))).map(e=>e.name)
+ assert.equal(missing.length,0,missing.join(', '))
+ for(const name of movementMeta.keys())assert(catalog.has(name),name)
+ for(const [key,e] of catalog){
+  const i=id(e.name),result=rankAlternatives(i)
+  assert(result.every(x=>x.id!==i&&x.id>=0&&x.id<db.exercises.length),key)
+  assert.equal(new Set(result.map(x=>x.id)).size,result.length,key)
+ }
+ assert(names(id('Leg press')).includes('Goblet squat'))
+ assert.deepEqual(names(id('Hip abduction machine')).slice(0,4),['Cable hip abduction','Banded hip abduction','Side-lying hip abduction','Lateral band walk'])
+ assert.deepEqual(names(id('Hip adduction machine')),['Cable hip adduction','Side-lying hip adduction','Standing band hip adduction'])
+ assert(rankAlternatives(id('Hip adduction machine'),'Home').every(x=>db.exercises[x.id].home))
+ assert(rankAlternatives(id('Hip abduction machine'),'All','Band').every(x=>x.info.gear==='Band'))
+ assert.equal(rankAlternatives(30).length,0)
+ assert.equal(rankAlternatives(id('Tibialis raise')).length,0)
+ db.exercises.push({name:'CABLE HIP ADDUCTION',time:false,home:false})
+ assert(!names(id('Hip adduction machine')).includes('Cable hip adduction'))
+ db.exercises.pop()
+ document.querySelector=s=>s==='#timer'||s==='input:invalid'?null:main
+ const press=(a)=>document.onclick({target:{closest:()=>({dataset:{a}})}})
+ const routine=db.routines.find(x=>x.name==='Leg Day'),original=[...routine.ids],source=id('Leg press'),goblet=id('Goblet squat'),slot=1
+ start(routine);assert.equal(db.active.items[slot].id,source)
+ db.active.items[slot].sets[0]={kg:105,n:8,done:true};beginRest(db.active)
+ db.active.items[slot].sets[1]={kg:105,n:9,done:false}
+ const rest=db.active.until;const snapshot=structuredClone(db)
+ press('showSwap:'+slot);press('swapCandidate:'+slot+':'+goblet)
+ assert(modal.innerHTML.includes('This workout only'));assert(modal.innerHTML.includes('Update saved routine too'))
+ navigator.onLine=false
+ press('applySwap:'+slot+':'+goblet)
+ assert.equal(db.active.until,rest);assert.equal(JSON.stringify(routine.ids),JSON.stringify(original))
+ assert.equal(JSON.stringify(db.active.items[slot]),JSON.stringify({id:source,sets:[{kg:105,n:8,done:true}]}))
+ assert.equal(db.active.items[slot+1].id,goblet)
+ assert.equal(JSON.stringify(db.active.items[slot+1].sets),JSON.stringify([{kg:0,n:9,done:false},{kg:0,n:10,done:false}]))
+ assert(validate(db));const saved=read(key);assert.equal(saved.active.items[slot+1].id,goblet)
+ db=saved;go('Live');assert(validate(db));assert.equal(db.active.until,rest)
+ // Subsequent saved-routine replacement follows the original slot even after a split.
+ const next=id('Barbell squat')
+ // Barbell squat already exists in this active routine; no duplicate alternative.
+ assert(!availableSwaps(goblet,slot+1,'All','All equipment').some(x=>x.id===next))
+ const hack=id('Hack squat');openAlternatives(goblet,slot+1);assert(substitute(slot+1,hack,true))
+ assert.equal(db.routines.find(x=>x.name==='Leg Day').ids[slot],hack);assert.equal(db.active.routineLink.ids[slot],hack)
+ assert.equal(JSON.stringify(db.active.items[slot].sets),JSON.stringify([{kg:105,n:8,done:true}]));assert.equal(db.active.until,rest)
+ assert(validate(db))
+ // A changed or ambiguous saved routine cannot be updated.
+ db=structuredClone(snapshot);db.routines.find(x=>x.name==='Leg Day').name='Changed';openAlternatives(source,slot)
+ assert.equal(linkedRoutine(db.active,slot,goblet),null);assert(!substitute(slot,goblet,true));assert(substitute(slot,goblet,false))
+ db=structuredClone(snapshot);db.routines.push(structuredClone(db.routines.find(x=>x.name==='Leg Day')));openAlternatives(source,slot)
+ assert(!substitute(slot,goblet,true));assert(substitute(slot,goblet,false))
+ // Old workouts without provenance are safely session-only; unit changes reset count.
+ db=emptyState();expandLibrary(db);start({name:'Test',ids:[id('Leg extension')]});const ext=id('Leg extension'),wall=id('Wall sit')
+ db.active.items[0].sets[0]={kg:80,n:12,done:true};openAlternatives(ext,0)
+ assert(!substitute(0,wall,true));assert(substitute(0,wall));assert.equal(db.active.items[1].sets[0].n,30);assert.equal(db.active.items[1].sets[0].kg,0)
+ db.active.items[1].sets[0].done=true;press('save');assert(validate(db));assert.equal(db.history[0].items[0].id,ext);assert.equal(db.history[0].items[1].id,wall)
+ assert(exerciseHistory(ext).includes('80 kg'));assert(exerciseHistory(wall).includes('30 sec'));assert.equal(JSON.stringify(recentIds()),JSON.stringify([ext,wall]))
+ mode='library';press('favorite:'+ext);assert(isFavorite(ext));assert(validate(db));assert(!validate({...db,favorites:[ext,ext]}));assert(!validate({...db,favorites:[9999]}))
+ openProfile(null);assert(isFavorite(ext));assert(!isFavorite(wall));assert.equal(db.history.length,1)
+ console.log('PASS movement metadata coverage, distinct hip movement alternatives, custom and ambiguous IDs, workout and saved-routine swaps, duplicates, completed-set preservation, timer, offline reopen, unit conversion, history and favorites')
+`)
+
+const guideCatalog=runInNewContext(readSource('movement.js')+'\n'+readSource('guides.js')+'\n;[...exerciseGuides.entries()]')
+assert.equal(guideCatalog.length,100)
+const mapAssets=runInNewContext(readSource('muscle-assets.js')+'\n;muscleAssets')
+assert.equal(mapAssets.length,100)
+for(const [key,g] of guideCatalog){
+ assert(g.name&&g.setup&&g.execution&&g.errors&&g.safety&&g.primary&&g.secondary,key)
+ assert(g.primaryRegions.length&&g.secondaryRegions.length,key)
+ assert(g.primaryRegions.every(m=>!g.secondaryRegions.includes(m)),key)
+ const bytes=readFileSync(new URL(g.image,import.meta.url))
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF')
+ assert.equal(bytes.subarray(8,12).toString(),'WEBP')
+ assert(mapAssets.includes('./'+g.image),key)
+}
+await verify(`
+ assert.equal(exerciseGuides.size,movementMeta.size)
+ for(const [key,g] of exerciseGuides){assert(movementMeta.has(key));assert(![...g.primaryRegions,...g.secondaryRegions].some(r=>!muscleLabels[r]))}
+ assert(exerciseGuides.get('hip abduction machine').primaryRegions.includes('abductors'))
+ assert(exerciseGuides.get('hip adduction machine').primaryRegions.includes('adductors'))
+ db=emptyState();expandLibrary(db)
+ for(const g of exerciseGuides.values()){
+  const id=localExercise(g.name);assert(id!==null,g.name)
+  exerciseDetail(id);assert(modal.innerHTML.includes(g.image));assert(modal.innerHTML.includes('How to do it'))
+ }
+ db.exercises.push({name:'Custom movement sample',time:false,home:true})
+ exerciseDetail(db.exercises.length-1);assert(!modal.innerHTML.includes('muscleMap'))
+`)
+console.log('PASS all 100 exercise guides, distinct muscle targets, local WebP assets, offline manifest, detail screens and custom fallback')
+const motionPaths=runInNewContext(readSource('muscle-assets.js')+'\n;motionAssets')
+assert.equal(motionPaths.length,3)
+assert.equal(guideCatalog.filter(([,g])=>g.motion).length,3)
+for(const [,g] of guideCatalog.filter(([,g])=>g.motion)){
+ assert(motionPaths.includes('./'+g.motion))
+ assert.equal(readFileSync(new URL(g.motion,import.meta.url)).subarray(8,12).toString(),'WEBP')
+}
+console.log('PASS three local pilot start/finish illustration assets')

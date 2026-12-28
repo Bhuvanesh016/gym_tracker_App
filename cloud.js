@@ -7,8 +7,9 @@ const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(projectURL)&&/^sb_p
 const prefix='setflow.2.'+projectURL+'.'
 const authKey=prefix+'session'
 const stateKey=id=>prefix+'state.'+id
-const read=k=>JSON.parse(localStorage.getItem(k)||'null')
-const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v))
+const storage=()=>window.SetFlowNative?.store||localStorage
+const read=k=>JSON.parse(storage().getItem(k)||'null')
+const write=(k,v)=>storage().setItem(k,JSON.stringify(v))
 let session=null,revision=0,dirty=false,conflict=null,busy=false,expired=false
 let statusText='',tone='',syncTimer,edits=0,storageFailed=false
 function paintStatus(){
@@ -55,7 +56,7 @@ function openProfile(person){
  session=person;db=data;revision=cached?.revision||0;dirty=!!cached?.dirty
  conflict=null;expired=false;storageFailed=false;edits=0
  draft=pending=undefined;filter='All'
- statusMessage(person?'Checking cloud…':'Guest · sign in to sync')
+ statusMessage(person?'Checking cloud…':window.SetFlowNativeStorageWarning?'Storage write pending · export backup':window.SetFlowNative?'Guest · saved on device':'Guest · sign in to sync',window.SetFlowNativeStorageWarning?'warn':'')
  go('Home')
  if(person)sync()
 }
@@ -140,9 +141,10 @@ async function sync(){
 const actionButton=(name,text,cls='outline')=>'<button type="button" class="'+cls+'" data-cloud="'+name+'">'+text+'</button>'
 function account(){
  const profile=session?esc(session.email):'Guest on this device'
- const desc=session?'Sync includes routines, settings and your active session. Use one device at a time.':'Guest workouts stay here. Export them in Settings before signing in, then import into an empty account.'
+ const desc=window.SetFlowNative?'Workouts stay in app storage. Export a backup to Files or another safe location. This preview does not sync between devices.':session?'Sync includes routines, settings and your active session. Use one device at a time.':'Guest workouts stay here. Export them in Settings before signing in, then import into an empty account.'
  let controls=''
- if(!configured)controls='<p>Cloud sync is not configured. You can still train offline.</p>'
+ if(window.SetFlowNative)controls='<p>No account or network is needed for logging workouts.</p>'
+ else if(!configured)controls='<p>Cloud sync is not configured. You can still train offline.</p>'
  else if(!session)controls=actionButton('login','Sign in','lime wide')+(allowRegistration?actionButton('register','Create account'):'')
  else{
   if(expired)controls=actionButton('login','Sign in again','lime wide')
@@ -150,7 +152,7 @@ function account(){
   else controls=actionButton('sync','Sync now','lime wide')+actionButton('password','Change password')
   controls+=actionButton('logout','Sign out of this device','wide danger')
  }
- show('Account & sync','<section class="profile"><small>SETFLOW / 2.0</small><p>'+profile+'</p><div id="syncLabel"></div></section><p>'+desc+'</p>'+controls+btn('settings','Settings & backups','wide'))
+ show(window.SetFlowNative?'Local storage':'Account & sync','<section class="profile"><small>SETFLOW / 2.2</small><p>'+profile+'</p><div id="syncLabel"></div></section><p>'+desc+'</p>'+controls+btn('settings','Settings & backups','wide'))
  paintStatus()
 }
 function authForm(mode){
@@ -198,8 +200,8 @@ function signOut(){
  if(dirty||conflict||storageFailed)return alert('Sync or resolve changes first. Export a backup before removing any data.')
  if(!confirm('Remove this account’s saved copy from this device and sign out? Guest data stays here.'))return
  const person=session
- localStorage.removeItem(authKey)
- localStorage.removeItem(stateKey(person.id))
+ storage().removeItem(authKey)
+ storage().removeItem(stateKey(person.id))
  openProfile(null)
  request('/auth/v1/logout?scope=local','POST',{},person.access).catch(()=>toast('Signed out locally only'))
 }
@@ -230,5 +232,15 @@ window.addEventListener('storage',e=>{
 })
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setInterval(()=>{if(!document.hidden&&dirty)sync()},60000)
-try{openProfile(configured?read(authKey):null)}
-catch{main.textContent='Unable to read saved data. Check browser storage permissions. Keep existing data until backed up.'}
+function boot(){
+ try{openProfile(configured?read(authKey):null)}
+ catch{main.textContent='Unable to read saved data. Keep existing data until backed up.'}
+}
+if(window.SetFlowNativeReady){
+ window.addEventListener('setflow-native-storage-status',()=>{
+  statusMessage(window.SetFlowNativeStorageWarning?'Storage write pending · export backup':'Guest · saved on device',window.SetFlowNativeStorageWarning?'warn':'')
+  if(window.SetFlowNativeStorageWarning)toast('Device storage write pending. Export a backup before closing.')
+ })
+ main.textContent='Opening local workout data…'
+ window.SetFlowNativeReady.then(boot,()=>{main.textContent='Unable to open device storage. Do not uninstall or clear data. Restart the app and try again.'})
+}else boot()
