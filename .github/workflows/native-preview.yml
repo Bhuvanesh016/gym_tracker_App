@@ -40,7 +40,7 @@ jobs:
         with:
           packages: 'platform-tools'
       - name: Install Android SDK platform
-        run: sdkmanager 'platforms;android-37'
+        run: sdkmanager 'platforms;android-37.0'
       - name: Assemble Android debug APK
         working-directory: native/android
         run: bash gradlew assembleDebug --no-daemon
