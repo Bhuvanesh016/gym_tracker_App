@@ -36,6 +36,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run prepare:assets
       - run: npx cap sync android
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK platform
         run: sdkmanager 'platforms;android-37'
       - name: Assemble Android debug APK
