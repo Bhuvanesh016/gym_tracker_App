@@ -1,0 +1,77 @@
+name: Build SetFlow native previews
+on:
+  workflow_dispatch:
+  push:
+    branches: [native-preview]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node test.mjs
+      - run: node --test native/store.test.mjs
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:assets
+      - run: npx cap sync android
+      - name: Install Android SDK platform
+        run: sdkmanager 'platforms;android-37'
+      - name: Assemble Android debug APK
+        working-directory: native/android
+        run: bash gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SetFlow-android-debug
+          path: native/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  ios-simulator:
+    needs: verify
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - run: xcodebuild -version
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:assets
+      - run: npx cap sync ios
+      - name: Build unsigned iOS simulator application
+        working-directory: native/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/setflow-ios" CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent "$RUNNER_TEMP/setflow-ios/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/SetFlow-iOS-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SetFlow-ios-simulator-unsigned
+          path: ${{ runner.temp }}/SetFlow-iOS-simulator.zip
+          if-no-files-found: error
