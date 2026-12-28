@@ -22,4 +22,28 @@ Remaining v2.2 release work:
 - [ ] Check updated browser UX on narrow and regular phone widths, real iOS and Android, offline installation and reopening, service worker activation, guest and two isolated accounts, backups and conflict flow, update under production subpath. Record measured results.
 - [ ] Review the package with the owner before publishing.
 
-Later ideas (not committed): v2.3 body measurements and deeper analytics; v2.4 personalized planning. Native preview now prepared; actual builds, device tests and store distribution still pending.
+## v2.3: cardio, streaks and sharing (planned Dec 27, 2026)
+
+Goal: the tracker covers the whole training week — lifting and cardio — stays free, and gives people a reason to come back and to share it.
+
+- [ ] Cardio logging first: run, bike, walk (swim later). Distance + time, pace auto-calculated, weekly mileage, fastest 5K and longest ride records. Reuse the existing timed-set and history machinery; cardio entries must work offline exactly like strength logs.
+- [ ] Streaks: consecutive training days. Monthly challenges (e.g. run 50 miles in January, 100 pull-ups). The weekly goal already exists — extend it, don't replace it.
+- [ ] Shareable workout card: one tap exports a finished workout as a clean image for Instagram / Shorts. Free, no watermark.
+- [ ] Body measurements and weight tracking, with progress charts.
+- [ ] Keep everything offline-first; keep the app free with no ads and no paywall.
+
+## v2.4: friends and sync (planned, needs Supabase first)
+
+- [ ] Finish the Supabase setup (SETUP.md): free project, setup.sql, config.js, manual accounts. Guest mode stays; nobody is forced into the cloud.
+- [ ] Friends and kudos: follow friends, cheer completed workouts, share routines. Private by default.
+- [ ] Apple Health sync (native app only — a PWA cannot read HealthKit): Apple Watch runs land in the app automatically.
+- [ ] Personalized planning and deeper analytics (old v2.4 idea).
+
+## Later: local community (not committed — only once there is a real user base)
+
+- [ ] Private crew groups first (the owner's own training group), then Austin events and gym-buddy matching. Location shown by city only, never exact. Moderation and reporting before any public listing.
+- [ ] App Store launch only if the app earns it: Apple Developer Program ($99/year), TestFlight, privacy disclosures. Until then the PWA is the iPhone path.
+
+## Name
+
+Working name SetFlow is under review (Dec 27, 2026) — a catchier name is being considered before any store launch. The provisional bundle identifier `com.setflow.workout` changes with the name; renaming is cheap now and expensive later, so decide before TestFlight.
