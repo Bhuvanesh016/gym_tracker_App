@@ -8,7 +8,8 @@ const paths={
  plus:'M5 12h14M12 5v14',back:'M20 12H4m7-7-7 7 7 7',arrow:'M4 12h16m-7-7 7 7-7 7',
  next:'m9 6 6 6-6 6',check:'m4 12 5 5L20 6',close:'M6 6l12 12M18 6 6 18',
  time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
- bolt:'M14 2 4 14h7l-1 8 10-13h-7Z'
+ bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',
+ 'Warm-ups':'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z'
 }
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -270,6 +271,9 @@ function beginRest(a){
  a.until=db.rest?Date.now()+db.rest*1000:0
 }
 function historyView(){return db.history.map((a,i)=>btn('log:'+i,`<div>${esc(a.name)}<small>${new Date(a.end).toLocaleDateString()} · ${clock(a.duration)} · ${done(a).length} sets</small></div>${icon('next')}`,'row')).join('')||'<p>Finish a workout to see it here.</p>'}
+function warmupsView(){
+ return warmupRoutines.map(s=>`<div class="line"><h2>${esc(s.title)}</h2><span>${esc(s.tag)}</span></div>`+s.items.map(w=>`<div class="row warmupRow"><span class="warmupCheck" aria-hidden="true"></span><div>${esc(w.name)}<small>${esc(w.cue)}</small></div><b>${esc(w.target)}</b></div>`).join('')).join('')
+}
 function progress(){
  let records=new Map()
  for(const h of db.history)for(const x of h.items)for(const s of x.sets){
@@ -286,8 +290,8 @@ function go(p){
  if(page!==p)window.scrollTo(0,0)
  page=p
  const title=`<header><h1>${p}</h1>${btn('settings',icon('settings'),'round','Settings')}</header>`
- main.innerHTML=p==='Home'?home():p==='Live'?live():title+(p==='Workouts'?`${db.active?btn('Live','Resume workout','lime wide'):btn('quick','Start empty workout','lime wide')}${tabs()}${routines()}${btn('new','+ Create routine','outline')}${btn('library','Exercise library','wide')}`:p==='History'?historyView():progress())
- $('nav').innerHTML=p==='Live'?'':['Home','Workouts','History','Progress'].map(k=>btn(k,icon(k)+k,k===p?'on':'')).join('')
+ main.innerHTML=p==='Home'?home():p==='Live'?live():title+(p==='Workouts'?`${db.active?btn('Live','Resume workout','lime wide'):btn('quick','Start empty workout','lime wide')}${tabs()}${routines()}${btn('new','+ Create routine','outline')}${btn('library','Exercise library','wide')}`:p==='History'?historyView():p==='Warm-ups'?warmupsView():progress())
+ $('nav').innerHTML=p==='Live'?'':['Home','Workouts','Warm-ups','History','Progress'].map(k=>btn(k,icon(k)+k,k===p?'on':'')).join('')
  if(p==='Home')main.querySelector('header').insertAdjacentHTML('afterend','<button data-a="account" id="cloud"></button>')
  paintStatus()
  tick()
@@ -494,7 +498,7 @@ document.onclick=({target})=>{
  if(page==='Live'&&!modal.open&&$('input:invalid')&&action!=='discard')return $('input:invalid').reportValidity()
  switch(action){
  case 'account':return account()
- case 'Home':case 'Workouts':case 'History':case 'Progress':case 'Live':return go(action)
+ case 'Home':case 'Workouts':case 'Warm-ups':case 'History':case 'Progress':case 'Live':return go(action)
  case 'close':return modal.close()
  case 'settings':return settings()
  case 'restOptions':return show('Rest timer',restControls()+'<p>Changes apply to the next rest. Turning it off stops the current countdown.</p>'+btn('saveRest','Save timer','lime wide'))
