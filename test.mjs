@@ -73,6 +73,11 @@ await verify(`
 `)
 for(const file of readSource('sw.js').matchAll(/'\.\/([^']+)'/g))assert(readSource(file[1]).length)
 console.log('PASS cached files present')
+const sw=readSource('sw.js')
+assert(sw.includes("const cacheName='setflow-v2-4-preview5'"))
+assert(sw.includes('skipWaiting()'))
+assert(sw.includes('clients.claim()'))
+console.log('PASS service worker activates updates immediately')
 await verify(`
  const el=main
  const nodes={'#timer':{dataset:{},querySelector:()=>el},'#elapsed':{},'#countdown':{},'#rest':{},'#automatic':{}}
