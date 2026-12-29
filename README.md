@@ -5,7 +5,7 @@ A mobile-first, installable and offline-capable workout tracker for gym and home
 - [Current live app](https://bhuvanesh016.github.io/gym_tracker_App/) (baseline v2.1 as of December 26, 2026)
 - [Developer handoff](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Optional cloud setup](SETUP.md)
 
-## This package: v2.2 preview 4 (not deployed)
+## This package: v2.2 preview 5 (not deployed)
 
 Adds movement-based alternatives, safe substitutions during an active workout, favorites, recently performed movements, exercise-specific history and charts, and detailed draft instructions for every one of the 100 built-in exercises. Also adds a Warm-ups section with Running and Bouldering routines, each item with a short cue and a target; the Warm-ups tab opens a category list and tapping a category shows that routine's full list. Includes 100 original front/back muscle-highlight maps and three pilot start/finish movement schematics (leg press, hip abduction and hip adduction). The remaining 97 motion diagrams and individual accuracy review are still pending. Related movements are suggestions, not equivalent loads or individualized training advice. Full movement-content verification and device tests are release gates.
 
