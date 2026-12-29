@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 const readSource=name=>readFileSync(new URL(name,import.meta.url),'utf8')
-const script=['config.js','movement.js','guides.js','app.js','cloud.js'].map(readSource).join('\n;\n')
+const script=['config.js','movement.js','guides.js','warmups.js','app.js','cloud.js'].map(readSource).join('\n;\n')
 const el={close(){this.open=false},showModal(){this.open=true},querySelector(){return el},insertAdjacentHTML(){},dataset:{}}
 const values=new Map()
 const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
@@ -231,3 +231,24 @@ for(const [,g] of guideCatalog.filter(([,g])=>g.motion)){
  assert.equal(readFileSync(new URL(g.motion,import.meta.url)).subarray(8,12).toString(),'WEBP')
 }
 console.log('PASS three local pilot start/finish illustration assets')
+const warmups=runInNewContext(readSource('warmups.js')+'\n;warmupRoutines')
+assert.equal(warmups.length,2)
+assert.equal([...warmups.map(s=>s.title)].join(','),'Running,Bouldering')
+assert.equal(warmups[0].items.length,12)
+assert.equal(warmups[1].items.length,11)
+for(const s of warmups)for(const w of s.items){
+ assert(w.name&&w.cue&&w.target,w.name)
+ assert(/reps|sec|min|steps|catches|each/.test(w.target),w.name)
+}
+assert(!/trey/i.test(script))
+console.log('PASS warm-ups data: two routines, targets on every item, no stray references')
+await verify(`
+ db=emptyState();go('Warm-ups')
+ assert(warmupsView().includes('Running'))
+ assert(warmupsView().includes('Bouldering'))
+ assert(warmupsView().includes('10–15 reps'))
+ assert(warmupsView().includes('5 min'))
+ assert(warmupsView().includes('30 sec'))
+ assert(main.innerHTML.includes('Warm-ups'))
+ console.log('PASS warm-ups view renders both routines with targets and nav entry')
+`)
