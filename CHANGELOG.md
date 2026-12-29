@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2 preview 5 — 2026-12-28 (unpublished)
+
+- Service worker: new versions apply immediately — the install handler calls `self.skipWaiting()` and the activate handler calls `self.clients.claim()`, so an open page is taken over by the new worker instead of waiting on the old cached shell. Previously a new worker installed but stayed waiting while any page was still controlled by the old worker, so the Warm-ups navigation update did not appear after closing and reopening.
+- `sw.js`: cache version `setflow-v2-4-preview5`.
+- `test.mjs`: covers the worker lifecycle (skipWaiting, clients.claim, preview5 cache name).
+
 ## v2.2 preview 4 — 2026-12-28 (unpublished)
 
 - Warm-ups: two-level navigation — the Warm-ups tab now opens a category list (Running, Bouldering, each with its item count) and tapping a category opens that routine's full list, with a back control to the list. Adding a future category is one entry in `warmups.js`; no new view code needed. Items, cues and targets unchanged.
