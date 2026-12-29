@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2 preview 3 — 2026-12-28 (unpublished)
+
+- Warm-ups: a new section in the main navigation with Running (12 items) and Bouldering (11 items) routines. Every item shows a short cue and a target — 10–15 reps where reps make sense, otherwise a duration (30 seconds, or 5 minutes for the easy jog and easy traversing).
+- `warmups.js`: warm-up data file in the same pattern as `guides.js`/`movement.js`; `sw.js` cache version `setflow-v2-4-preview3` includes it in the offline shell.
+- `test.mjs`: covers the warm-ups data and view (both routines render with targets).
+
 ## v2.2 preview 2 — 2026-12-26 (unpublished)
 
 - Original detailed draft notes for all 100 catalog exercises: primary/supporting muscles, setup, execution, common mistakes and general safety. General directory reference for 97; direct movement references for three. No full individual review yet.
