@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2 preview 4 — 2026-12-28 (unpublished)
+
+- Warm-ups: two-level navigation — the Warm-ups tab now opens a category list (Running, Bouldering, each with its item count) and tapping a category opens that routine's full list, with a back control to the list. Adding a future category is one entry in `warmups.js`; no new view code needed. Items, cues and targets unchanged.
+- `sw.js`: cache version `setflow-v2-4-preview4`.
+- `test.mjs`: covers the warm-ups category list, detail views, back navigation and nav reset.
+
 ## v2.2 preview 3 — 2026-12-28 (unpublished)
 
 - Warm-ups: a new section in the main navigation with Running (12 items) and Bouldering (11 items) routines. Every item shows a short cue and a target — 10–15 reps where reps make sense, otherwise a duration (30 seconds, or 5 minutes for the easy jog and easy traversing).
