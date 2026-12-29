@@ -74,10 +74,12 @@ await verify(`
 for(const file of readSource('sw.js').matchAll(/'\.\/([^']+)'/g))assert(readSource(file[1]).length)
 console.log('PASS cached files present')
 const sw=readSource('sw.js')
-assert(sw.includes("const cacheName='setflow-v2-4-preview5'"))
+assert(sw.includes("const cacheName='setflow-v2-4-preview6'"))
 assert(sw.includes('skipWaiting()'))
 assert(sw.includes('clients.claim()'))
 console.log('PASS service worker activates updates immediately')
+assert((readSource('app.js').match(/onerror=/g)||[]).length>=3)
+console.log('PASS exercise images hide gracefully when missing')
 await verify(`
  const el=main
  const nodes={'#timer':{dataset:{},querySelector:()=>el},'#elapsed':{},'#countdown':{},'#rest':{},'#automatic':{}}
@@ -222,7 +224,7 @@ await verify(`
  db=emptyState();expandLibrary(db)
  for(const g of exerciseGuides.values()){
   const id=localExercise(g.name);assert(id!==null,g.name)
-  exerciseDetail(id);assert(modal.innerHTML.includes(g.image));assert(modal.innerHTML.includes('How to do it'))
+  exerciseDetail(id);assert(modal.innerHTML.includes(g.image));assert(modal.innerHTML.includes('onerror'));assert(modal.innerHTML.includes('How to do it'))
  }
  db.exercises.push({name:'Custom movement sample',time:false,home:true})
  exerciseDetail(db.exercises.length-1);assert(!modal.innerHTML.includes('muscleMap'))

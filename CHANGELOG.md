@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2 preview 6 — 2026-12-29 (unpublished)
+
+- Muscle illustrations restored: the `assets/` directory (100 muscle maps and 3 start/finish motion illustrations) is back on `main`, copied from the `native-preview` branch — assets only, no branch merge. Exercise thumbnails and detail-page muscle maps load again instead of showing broken image icons.
+- `app.js`: exercise images now hide gracefully when missing (`onerror` hides the image) so a missing file never shows a broken-image icon.
+- `sw.js`: cache version `setflow-v2-4-preview6`; skipWaiting/clients.claim kept so installed apps pick the update up.
+- `test.mjs`: covers the preview6 cache name and the image fallback on all three exercise image spots.
+
 ## v2.2 preview 5 — 2026-12-28 (unpublished)
 
 - Service worker: new versions apply immediately — the install handler calls `self.skipWaiting()` and the activate handler calls `self.clients.claim()`, so an open page is taken over by the new worker instead of waiting on the old cached shell. Previously a new worker installed but stayed waiting while any page was still controlled by the old worker, so the Warm-ups navigation update did not appear after closing and reopening.
