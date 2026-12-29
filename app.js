@@ -153,7 +153,7 @@ const presets=[
 const key='setflow.1'
 const emptyState=()=>structuredClone({exercises,routines:presets,history:[],active:null,rest:60,goal:4})
 let db
-let page='Home',filter='All',draft,noticeTimer,uid=0
+let page='Home',filter='All',draft,noticeTimer,uid=0,warmupCategory=null
 function toast(s){clearTimeout(noticeTimer);$('aside').textContent=s;noticeTimer=setTimeout(()=>$('aside').textContent='',3200)}
 function save(){return persist()}
 function art(kind=0){
@@ -272,7 +272,9 @@ function beginRest(a){
 }
 function historyView(){return db.history.map((a,i)=>btn('log:'+i,`<div>${esc(a.name)}<small>${new Date(a.end).toLocaleDateString()} · ${clock(a.duration)} · ${done(a).length} sets</small></div>${icon('next')}`,'row')).join('')||'<p>Finish a workout to see it here.</p>'}
 function warmupsView(){
- return warmupRoutines.map(s=>`<div class="line"><h2>${esc(s.title)}</h2><span>${esc(s.tag)}</span></div>`+s.items.map(w=>`<div class="row warmupRow"><span class="warmupCheck" aria-hidden="true"></span><div>${esc(w.name)}<small>${esc(w.cue)}</small></div><b>${esc(w.target)}</b></div>`).join('')).join('')
+ const s=warmupRoutines.find(r=>r.id===warmupCategory)
+ if(!s)return warmupRoutines.map(s=>btn('warmup:'+s.id,`<div>${esc(s.title)}<small>${esc(s.tag)} &nbsp; · &nbsp; ${s.items.length} warm-ups</small></div>${icon('next')}`,'row')).join('')
+ return btn('warmupsBack',icon('back')+'All warm-ups','link')+`<div class="line"><h2>${esc(s.title)}</h2><span>${esc(s.tag)}</span></div>`+s.items.map(w=>`<div class="row warmupRow"><span class="warmupCheck" aria-hidden="true"></span><div>${esc(w.name)}<small>${esc(w.cue)}</small></div><b>${esc(w.target)}</b></div>`).join('')
 }
 function progress(){
  let records=new Map()
@@ -498,7 +500,9 @@ document.onclick=({target})=>{
  if(page==='Live'&&!modal.open&&$('input:invalid')&&action!=='discard')return $('input:invalid').reportValidity()
  switch(action){
  case 'account':return account()
- case 'Home':case 'Workouts':case 'Warm-ups':case 'History':case 'Progress':case 'Live':return go(action)
+ case 'Home':case 'Workouts':case 'Warm-ups':case 'History':case 'Progress':case 'Live':if(action==='Warm-ups')warmupCategory=null;return go(action)
+ case 'warmup':warmupCategory=x;window.scrollTo(0,0);return go(page)
+ case 'warmupsBack':warmupCategory=null;window.scrollTo(0,0);return go(page)
  case 'close':return modal.close()
  case 'settings':return settings()
  case 'restOptions':return show('Rest timer',restControls()+'<p>Changes apply to the next rest. Turning it off stops the current countdown.</p>'+btn('saveRest','Save timer','lime wide'))
