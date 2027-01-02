@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2 preview 7 — 2027-01-01 (unpublished)
+
+- Warm-ups: four new categories — Upper body (12 items), Lower body (11 items), Volleyball (12 items), Cricket (12 items). Same format as the existing routines (one short cue and a target per item: 10–15 reps where reps make sense, otherwise a duration). No view code changes — the two-level navigation renders categories from `warmups.js`.
+- `sw.js`: cache version `setflow-v2-4-preview7`; skipWaiting/clients.claim kept so installed apps pick the update up.
+- `test.mjs`: covers the six warm-up routines, the new category list and detail views, and the preview7 cache name.
+
 ## v2.2 preview 6 — 2026-12-29 (unpublished)
 
 - Muscle illustrations restored: the `assets/` directory (100 muscle maps and 3 start/finish motion illustrations) is back on `main`, copied from the `native-preview` branch — assets only, no branch merge. Exercise thumbnails and detail-page muscle maps load again instead of showing broken image icons.
